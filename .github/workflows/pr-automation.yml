@@ -39,7 +39,7 @@ jobs:
             const workTypes = new Set([
               'init', 'feat', 'fix', 'style', 'refactor', 'docs', 'chore', 'deploy',
             ])
-            const prefix = pr.title.match(/^([a-z]+)(?:\([^)]+\))?:/i)?.[1].toLowerCase()
+            const prefix = pr.title.match(/^([a-z]+)(?:\[[A-Z]+-\d+\]|\([^)]+\))?:/i)?.[1].toLowerCase()
 
             const memberLabels = new Map(
               Object.entries(JSON.parse(process.env.MOMO_MEMBER_LABELS || '{}'))
