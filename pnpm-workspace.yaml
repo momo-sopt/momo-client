@@ -1,0 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+  - configs/*
+
+catalog:
+  typescript: 6.0.3
+  react: 19.3.1
+  react-dom: 19.3.1
+  "@types/react": 19.3.4
+  "@types/react-dom": 19.3.0
