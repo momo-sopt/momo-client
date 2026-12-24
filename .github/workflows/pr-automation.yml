@@ -1,0 +1,124 @@
+name: PR automation
+
+on:
+  pull_request:
+    branches: [develop]
+    types: [opened, edited, reopened, synchronize, ready_for_review]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  label-pr:
+    name: Apply PR labels
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pr-labels-${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        env:
+          MOMO_MEMBER_LABELS: ${{ vars.MOMO_MEMBER_LABELS }}
+        with:
+          script: |
+            const repo = context.repo
+            const pullNumber = context.payload.pull_request.number
+            const issue = { ...repo, issue_number: pullNumber }
+            const { data: pr } = await github.rest.pulls.get({
+              ...repo,
+              pull_number: pullNumber,
+            })
+
+            if (pr.state !== 'open' || pr.base.ref !== 'develop') return
+
+            const normalizeLabel = (name) =>
+              name.trim().normalize('NFC').replace(/^[^\p{L}\p{N}]+\s*/u, '').toLowerCase()
+
+            const workTypes = new Set([
+              'init', 'feat', 'fix', 'style', 'refactor', 'docs', 'chore', 'deploy',
+            ])
+            const prefix = pr.title.match(/^([a-z]+)(?:\([^)]+\))?:/i)?.[1].toLowerCase()
+
+            const memberLabels = new Map(
+              Object.entries(JSON.parse(process.env.MOMO_MEMBER_LABELS || '{}'))
+                .map(([login, label]) => [login.trim().toLowerCase(), normalizeLabel(label)]),
+            )
+            const memberName = memberLabels.get(pr.user.login.toLowerCase())
+
+            const repoLabels = await github.paginate(github.rest.issues.listLabelsForRepo, repo)
+            const findLabel = (key) => repoLabels.find(({ name }) => normalizeLabel(name) === key)?.name
+            const typeLabel = workTypes.has(prefix) ? findLabel(prefix) : undefined
+            const memberLabel = memberName ? findLabel(memberName) : undefined
+            const currentLabels = new Set(pr.labels.map(({ name }) => name))
+
+            if (workTypes.has(prefix) && !typeLabel) {
+              core.warning(`No repository label found for work type: ${prefix}`)
+            }
+            if (!memberLabel) {
+              core.warning(`No member label found for ${pr.user.login}. Check MOMO_MEMBER_LABELS.`)
+            }
+
+            const labelsToAdd = [typeLabel, memberLabel]
+              .filter((name) => name && !currentLabels.has(name))
+
+            if (labelsToAdd.length > 0) {
+              await github.rest.issues.addLabels({ ...issue, labels: labelsToAdd })
+            }
+
+            if (typeLabel) {
+              for (const name of currentLabels) {
+                if (name !== typeLabel && workTypes.has(normalizeLabel(name))) {
+                  await github.rest.issues.removeLabel({ ...issue, name })
+                }
+              }
+            }
+
+  request-review:
+    name: Request one teammate review
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft &&
+      (github.event.action == 'opened' || github.event.action == 'ready_for_review')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        env:
+          MOMO_REVIEWERS: ${{ vars.MOMO_REVIEWERS }}
+        with:
+          script: |
+            const team = [...new Set(
+              (process.env.MOMO_REVIEWERS || '')
+                .split(',')
+                .map((login) => login.trim().toLowerCase())
+                .filter(Boolean),
+            )]
+
+            if (team.length !== 3) {
+              core.setFailed('Set MOMO_REVIEWERS to three distinct GitHub usernames separated by commas.')
+              return
+            }
+
+            const pull = {
+              ...context.repo,
+              pull_number: context.payload.pull_request.number,
+            }
+            const { data: pr } = await github.rest.pulls.get(pull)
+            if (pr.state !== 'open' || pr.draft || pr.base.ref !== 'develop') return
+
+            const author = pr.user.login.toLowerCase()
+            if (!team.includes(author)) {
+              core.notice(`Skipping review assignment for ${pr.user.login}, who is outside MOMO_REVIEWERS.`)
+              return
+            }
+
+            const candidates = team.filter((login) => login !== author)
+            const alreadyRequested = pr.requested_reviewers.some(
+              ({ login }) => candidates.includes(login.toLowerCase()),
+            )
+            if (alreadyRequested) return
+
+            const reviewer = candidates[pr.number % candidates.length]
+            await github.rest.pulls.requestReviewers({
+              ...pull,
+              reviewers: [reviewer],
+            })
