@@ -1,0 +1,4 @@
+{
+  "{apps,packages}/**/*.{js,jsx,ts,tsx}": "eslint",
+  "*": "prettier --write --ignore-unknown"
+}
