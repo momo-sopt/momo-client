@@ -12,7 +12,9 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-- 린트 `pnpm --filter @momo/client lint`
+- 린트 `pnpm lint`
+- 코드 형식 정리 `pnpm format`
+- 코드 형식 검사 `pnpm format:check`
 - 타입 검사 `pnpm typecheck`
 - 빌드 `pnpm build`
 
