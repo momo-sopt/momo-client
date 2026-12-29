@@ -1,0 +1,81 @@
+name: Vercel Preview Comment
+
+on: deployment_status
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  comment:
+    if: >-
+      github.event.deployment_status.state == 'success' &&
+      github.event.sender.login == 'vercel[bot]' &&
+      github.event.deployment.production_environment != true
+    runs-on: ubuntu-latest
+    concurrency:
+      group: vercel-preview-comment-${{ github.event.deployment.ref }}
+      cancel-in-progress: false
+    steps:
+      - name: Update preview comment
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { deployment, deployment_status: status } = context.payload;
+            const sha = deployment.sha;
+            const preview = [status.environment_url, status.target_url].find(
+              (url) =>
+                /^https:\/\/momo-client-[a-z0-9]{9}-hyr4249319-7066\.vercel\.app\/?$/.test(
+                  url ?? "",
+                ),
+            );
+
+            if (!preview || !/^[a-f0-9]{40}$/.test(sha ?? "")) {
+              core.notice("No matching MOMO preview URL or commit SHA.");
+              return;
+            }
+
+            const pulls = await github.paginate(
+              github.rest.repos.listPullRequestsAssociatedWithCommit,
+              { ...context.repo, commit_sha: sha },
+            );
+            const pull = pulls.find(
+              (pr) =>
+                pr.state === "open" &&
+                pr.base.ref === "develop" &&
+                pr.head.sha === sha &&
+                pr.head.repo?.full_name === context.payload.repository.full_name,
+            );
+
+            if (!pull) {
+              core.notice("No open develop PR with this commit as its head.");
+              return;
+            }
+
+            const marker = "<!-- momo-vercel-preview -->";
+            const body = [
+              marker,
+              "🍑>**momo's MEM0**",
+              "",
+              `[프리뷰OPEN](${preview})`,
+            ].join("\n");
+            const params = { ...context.repo, issue_number: pull.number };
+            const comments = await github.paginate(
+              github.rest.issues.listComments,
+              params,
+            );
+            const previous = comments.find(
+              (comment) =>
+                comment.user?.login === "github-actions[bot]" &&
+                comment.body?.startsWith(marker),
+            );
+
+            if (previous) {
+              await github.rest.issues.updateComment({
+                ...context.repo,
+                comment_id: previous.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({ ...params, body });
+            }
