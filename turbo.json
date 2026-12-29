@@ -11,6 +11,9 @@
     "typecheck": {
       "dependsOn": ["transit"]
     },
+    "lint": {
+      "dependsOn": ["transit"]
+    },
     "build": {
       "dependsOn": ["transit"],
       "inputs": ["$TURBO_DEFAULT$", ".env", ".env.*"],
