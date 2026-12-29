@@ -1,0 +1,17 @@
+{
+  "name": "@momo/eslint-config",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./react": "./react.js"
+  },
+  "dependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "typescript-eslint": "^8.76.0"
+  },
+  "peerDependencies": {
+    "eslint": "^10.17.0"
+  }
+}
