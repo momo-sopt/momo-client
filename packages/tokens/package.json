@@ -1,0 +1,10 @@
+{
+  "name": "@momo/tokens",
+  "private": true,
+  "exports": {
+    "./styles.css": "./src/styles.css"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ]
+}

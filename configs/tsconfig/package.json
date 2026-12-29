@@ -1,0 +1,8 @@
+{
+  "name": "@momo/tsconfig",
+  "private": true,
+  "exports": {
+    "./base.json": "./base.json",
+    "./react-library.json": "./react-library.json"
+  }
+}
