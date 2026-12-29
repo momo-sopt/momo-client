@@ -1,0 +1,28 @@
+.tab-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.tab-layout__content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.tab-layout__nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.tab-layout__nav a {
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+}
+
+.tab-layout__nav a[aria-current] {
+  font-weight: 700;
+}
