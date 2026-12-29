@@ -4,13 +4,14 @@ momo client 레포입니다.
 
 ## 로컬 실행
 
-Node 22.22.2와 pnpm 10.33.0을 사용합니다.
+- Node.js `22.18.0` 이상, `23` 미만 (권장 `22.22.2`)
+- pnpm `10.33.0`
 
 ```bash
-nvm use
 pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-- 타입 검사: `pnpm typecheck`
-- 프로덕션 빌드: `pnpm build`
+- 린트 `pnpm --filter @momo/client lint`
+- 타입 검사 `pnpm typecheck`
+- 빌드 `pnpm build`
