@@ -8,12 +8,59 @@ const OUTPUT_DIR = new URL("../src/icons/", import.meta.url);
 // mono: 모든 색을 currentColor로 변환, color: 원래 색 유지
 const ICON_TYPES = ["mono", "color"];
 
+const FILE_NAME_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*-icon\.svg$/;
+const VIEW_BOX_PATTERN = /<svg\b[^>]*?\sviewBox\s*=\s*(["'])(.*?)\1/s;
+
+const COLOR_ATTRIBUTES = ["fill", "stroke", "stop-color"];
+
+// 단색 아이콘의 색을 currentColor로 통일. mask 안의 색은 투명도를 정하는 값이라 유지
+const applyCurrentColor = {
+  name: "applyCurrentColor",
+  fn: () => {
+    let maskDepth = 0;
+
+    return {
+      element: {
+        enter: (node, parentNode) => {
+          if (node.name === "mask") maskDepth += 1;
+          if (maskDepth > 0) return;
+
+          // fill이 없는 도형은 검은색으로 그려지므로 최상위 svg에 기본값을 지정
+          if (parentNode.type === "root") {
+            node.attributes.fill ??= "currentColor";
+          }
+
+          COLOR_ATTRIBUTES.forEach((name) => {
+            const color = node.attributes[name];
+            if (color && color !== "none") {
+              node.attributes[name] = "currentColor";
+            }
+          });
+        },
+        exit: (node) => {
+          if (node.name === "mask") maskDepth -= 1;
+        },
+      },
+    };
+  },
+};
+
 const convertToComponentName = (fileName) =>
   fileName
     .replace(".svg", "")
     .split("-")
     .map((word) => `${word[0].toUpperCase()}${word.slice(1)}`)
     .join("");
+
+const getViewBox = (code) => {
+  const viewBox = code.match(VIEW_BOX_PATTERN)?.[2];
+
+  return viewBox
+    ?.trim()
+    .split(/[\s,]+/)
+    .map((value) => Number(value).toFixed(2))
+    .join(" ");
+};
 
 const getSvgFiles = async (iconType) => {
   const directory = new URL(`${iconType}/`, SVG_DIR);
@@ -22,21 +69,42 @@ const getSvgFiles = async (iconType) => {
   const fileNames = await readdir(directory);
   return fileNames
     .filter((fileName) => fileName.endsWith(".svg"))
-    .map((fileName) => ({ iconType, fileName, directory }));
+    .map((fileName) => {
+      if (!FILE_NAME_PATTERN.test(fileName)) {
+        throw new Error(
+          `${fileName}: 파일명은 영문 소문자로 시작하는 check-icon.svg 형식으로 지어주세요.`,
+        );
+      }
+
+      return {
+        iconType,
+        path: `${iconType}/${fileName}`,
+        componentName: convertToComponentName(fileName),
+      };
+    });
 };
 
-const generateIcon = async ({ iconType, fileName, directory }) => {
-  if (!/^[a-z0-9]+(-[a-z0-9]+)*-icon\.svg$/.test(fileName)) {
-    throw new Error(
-      `${fileName}: 파일명은 check-icon.svg 형식으로 지어주세요.`,
-    );
-  }
+const checkDuplicateNames = (svgFiles) => {
+  const paths = new Map();
 
-  const svg = await readFile(new URL(fileName, directory), "utf8");
-  const viewBox = svg.match(/viewBox="([^"]+)"/)?.[1];
-  if (!viewBox) throw new Error(`${fileName}: viewBox가 없습니다.`);
+  svgFiles.forEach(({ path, componentName }) => {
+    // Windows와 macOS는 파일명의 대소문자를 구분하지 않으므로 소문자로 비교
+    const key = componentName.toLowerCase();
+    if (paths.has(key)) {
+      throw new Error(
+        `${paths.get(key)}, ${path}: 컴포넌트 이름이 겹칩니다. 파일명을 바꿔주세요.`,
+      );
+    }
+    paths.set(key, path);
+  });
+};
 
-  const componentName = convertToComponentName(fileName);
+const generateIcon = async ({ iconType, path, componentName }) => {
+  const isMono = iconType === "mono";
+  const svg = await readFile(new URL(path, SVG_DIR), "utf8");
+  const viewBox = getViewBox(svg);
+  if (!viewBox) throw new Error(`${path}: viewBox가 없습니다.`);
+
   const code = await transform(
     svg,
     {
@@ -46,11 +114,13 @@ const generateIcon = async ({ iconType, fileName, directory }) => {
       svgProps: { "aria-hidden": "true" },
       svgoConfig: {
         plugins: [
+          { name: "inlineStyles", params: { onlyMatchedOnce: false } },
+          "convertStyleToAttrs",
+          ...(isMono ? [applyCurrentColor] : []),
           {
             name: "preset-default",
             params: {
               overrides: {
-                convertColors: { currentColor: iconType === "mono" },
                 removeViewBox: false,
               },
             },
@@ -59,17 +129,18 @@ const generateIcon = async ({ iconType, fileName, directory }) => {
         ],
       },
     },
-    { componentName, filePath: fileName },
+    { componentName, filePath: path },
   );
 
-  if (!code.includes(`viewBox="${viewBox}"`)) {
-    throw new Error(`${fileName}: 변환 후 viewBox가 달라졌습니다.`);
+  if (getViewBox(code) !== viewBox) {
+    throw new Error(`${path}: 변환 후 viewBox가 달라졌습니다.`);
   }
 
   return { componentName, code };
 };
 
 const svgFiles = (await Promise.all(ICON_TYPES.map(getSvgFiles))).flat();
+checkDuplicateNames(svgFiles);
 
 const icons = await Promise.all(svgFiles.map(generateIcon));
 
