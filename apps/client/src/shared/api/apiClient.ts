@@ -27,10 +27,28 @@ function toApiError(error: unknown) {
 }
 
 export async function request<T>(config: AxiosRequestConfig): Promise<T> {
+  if (!import.meta.env.VITE_API_BASE_URL) {
+    throw new ApiError(
+      "API 주소가 설정되지 않았습니다. VITE_API_BASE_URL을 확인해 주세요.",
+      "MISSING_API_BASE_URL",
+    );
+  }
+
+  let body: CommonResponse<T>;
+
   try {
     const response = await instance.request<CommonResponse<T>>(config);
-    return response.data.data;
+    body = response.data;
   } catch (error) {
     throw toApiError(error);
   }
+
+  if (body?.data === undefined) {
+    throw new ApiError(
+      "서버 응답 형식이 올바르지 않습니다.",
+      "INVALID_RESPONSE",
+    );
+  }
+
+  return body.data;
 }
