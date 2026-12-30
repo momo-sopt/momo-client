@@ -9,40 +9,96 @@ const OUTPUT_DIR = new URL("../src/icons/", import.meta.url);
 const ICON_TYPES = ["mono", "color"];
 
 const FILE_NAME_PATTERN = /^[a-z][a-z0-9]*(-[a-z0-9]+)*-icon\.svg$/;
-const VIEW_BOX_PATTERN = /<svg\b[^>]*?\sviewBox\s*=\s*(["'])(.*?)\1/s;
 
-const COLOR_ATTRIBUTES = ["fill", "stroke", "stop-color"];
+const COLOR_ATTRIBUTES = [
+  "fill",
+  "stroke",
+  "stop-color",
+  "flood-color",
+  "lighting-color",
+];
+const COLORLESS_VALUES = ["none", "transparent", "inherit"];
+
+// SVG에서 색을 지정하지 않았을 때의 기본값
+const DEFAULT_COLORS = { fill: "#000", stroke: "none", color: "#000" };
+
+const getInheritedColors = (attributes, parentColors) =>
+  Object.fromEntries(
+    Object.entries(parentColors).map(([name, parentColor]) => {
+      const color = attributes[name] ?? "inherit";
+      return [name, color === "inherit" ? parentColor : color];
+    }),
+  );
 
 // 단색 아이콘의 색을 currentColor로 통일. mask 안의 색은 투명도를 정하는 값이라 유지
-const applyCurrentColor = {
-  name: "applyCurrentColor",
-  fn: () => {
-    let maskDepth = 0;
+const createCurrentColorPlugin = () => {
+  // 바꾸기 전의 색. mask가 원래 상속받던 값을 알기 위해 보관
+  const originalColors = [DEFAULT_COLORS];
+  let maskDepth = 0;
 
-    return {
+  return {
+    name: "applyCurrentColor",
+    fn: () => ({
       element: {
         enter: (node, parentNode) => {
-          if (node.name === "mask") maskDepth += 1;
+          const { attributes } = node;
+          const colors = getInheritedColors(attributes, originalColors.at(-1));
+          originalColors.push(colors);
+
+          if (node.name === "mask") {
+            // 바깥 색이 바뀌어도 mask 모양이 그대로이도록 원래 색을 고정
+            if (maskDepth === 0) Object.assign(attributes, colors);
+            maskDepth += 1;
+          }
           if (maskDepth > 0) return;
 
-          // fill이 없는 도형은 검은색으로 그려지므로 최상위 svg에 기본값을 지정
-          if (parentNode.type === "root") {
-            node.attributes.fill ??= "currentColor";
-          }
+          if (parentNode.type === "root") attributes.fill ??= "currentColor";
+
+          // color가 남아 있으면 currentColor가 부모의 글자 색을 따르지 않음
+          delete attributes.color;
 
           COLOR_ATTRIBUTES.forEach((name) => {
-            const color = node.attributes[name];
-            if (color && color !== "none") {
-              node.attributes[name] = "currentColor";
+            const color = attributes[name];
+            if (color && !COLORLESS_VALUES.includes(color)) {
+              attributes[name] = "currentColor";
             }
           });
         },
         exit: (node) => {
+          originalColors.pop();
           if (node.name === "mask") maskDepth -= 1;
         },
       },
-    };
-  },
+    }),
+  };
+};
+
+// 변환 전후의 viewBox를 비교하는 플러그인을 맨 앞과 맨 뒤에 하나씩 둠
+const createViewBoxPlugins = (path) => {
+  let originalViewBox;
+
+  const createPlugin = (name, checkViewBox) => ({
+    name,
+    fn: () => ({
+      element: {
+        enter: (node, parentNode) => {
+          if (parentNode.type === "root") checkViewBox(node.attributes.viewBox);
+        },
+      },
+    }),
+  });
+
+  return [
+    createPlugin("saveViewBox", (viewBox) => {
+      if (!viewBox) throw new Error(`${path}: viewBox가 없습니다.`);
+      originalViewBox = viewBox;
+    }),
+    createPlugin("compareViewBox", (viewBox) => {
+      if (viewBox !== originalViewBox) {
+        throw new Error(`${path}: 변환 후 viewBox가 달라졌습니다.`);
+      }
+    }),
+  ];
 };
 
 const convertToComponentName = (fileName) =>
@@ -51,16 +107,6 @@ const convertToComponentName = (fileName) =>
     .split("-")
     .map((word) => `${word[0].toUpperCase()}${word.slice(1)}`)
     .join("");
-
-const getViewBox = (code) => {
-  const viewBox = code.match(VIEW_BOX_PATTERN)?.[2];
-
-  return viewBox
-    ?.trim()
-    .split(/[\s,]+/)
-    .map((value) => Number(value).toFixed(2))
-    .join(" ");
-};
 
 const getSvgFiles = async (iconType) => {
   const directory = new URL(`${iconType}/`, SVG_DIR);
@@ -100,10 +146,8 @@ const checkDuplicateNames = (svgFiles) => {
 };
 
 const generateIcon = async ({ iconType, path, componentName }) => {
-  const isMono = iconType === "mono";
   const svg = await readFile(new URL(path, SVG_DIR), "utf8");
-  const viewBox = getViewBox(svg);
-  if (!viewBox) throw new Error(`${path}: viewBox가 없습니다.`);
+  const [saveViewBox, compareViewBox] = createViewBoxPlugins(path);
 
   const code = await transform(
     svg,
@@ -114,27 +158,27 @@ const generateIcon = async ({ iconType, path, componentName }) => {
       svgProps: { "aria-hidden": "true" },
       svgoConfig: {
         plugins: [
+          saveViewBox,
           { name: "inlineStyles", params: { onlyMatchedOnce: false } },
           "convertStyleToAttrs",
-          ...(isMono ? [applyCurrentColor] : []),
+          ...(iconType === "mono" ? [createCurrentColorPlugin()] : []),
           {
             name: "preset-default",
             params: {
               overrides: {
                 removeViewBox: false,
+                // viewBox의 소수점을 반올림하므로 사용하지 않음
+                cleanupNumericValues: false,
               },
             },
           },
           "prefixIds",
+          compareViewBox,
         ],
       },
     },
     { componentName, filePath: path },
   );
-
-  if (getViewBox(code) !== viewBox) {
-    throw new Error(`${path}: 변환 후 viewBox가 달라졌습니다.`);
-  }
 
   return { componentName, code };
 };
