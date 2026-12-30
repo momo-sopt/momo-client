@@ -1,0 +1,4 @@
+{
+  "{apps/client,packages/ui,packages/icons}/**/*.{ts,tsx}": "eslint",
+  "*": "prettier --write --ignore-unknown"
+}

@@ -1,0 +1,159 @@
+name: Vercel Preview Comment
+
+on:
+  deployment_status:
+  pull_request:
+    branches: [develop]
+    types: [opened, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  find-pr:
+    if: >-
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'deployment_status' &&
+       github.event.deployment_status.state == 'success' &&
+       github.event.sender.login == 'vercel[bot]' &&
+       github.event.deployment.production_environment != true)
+    runs-on: ubuntu-latest
+    outputs:
+      pr-number: ${{ steps.find.outputs.pr-number }}
+    steps:
+      - name: Find the preview PR
+        id: find
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { repository, deployment, pull_request: eventPull } = context.payload;
+
+            if (eventPull) {
+              core.setOutput("pr-number", eventPull.number);
+              return;
+            }
+
+            const pulls = await github.paginate(
+              github.rest.repos.listPullRequestsAssociatedWithCommit,
+              { ...context.repo, commit_sha: deployment.sha },
+            );
+            const pull = pulls.find(
+              (pr) =>
+                pr.state === "open" &&
+                pr.base.ref === "develop" &&
+                pr.head.sha === deployment.sha &&
+                pr.head.repo?.full_name === repository.full_name,
+            );
+
+            if (pull) {
+              core.setOutput("pr-number", pull.number);
+            } else {
+              core.notice("No open develop PR for this deployment.");
+            }
+
+  comment:
+    needs: find-pr
+    if: ${{ needs.find-pr.outputs.pr-number != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      deployments: read
+      pull-requests: write
+    concurrency:
+      group: vercel-preview-comment-pr-${{ needs.find-pr.outputs.pr-number }}
+      cancel-in-progress: false
+    steps:
+      - name: Update preview comment
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PR_NUMBER: ${{ needs.find-pr.outputs.pr-number }}
+        with:
+          script: |
+            const issueNumber = Number(process.env.PR_NUMBER);
+            const { data: pull } = await github.rest.pulls.get({
+              ...context.repo,
+              pull_number: issueNumber,
+            });
+            if (
+              pull.state !== "open" ||
+              pull.base.ref !== "develop" ||
+              pull.head.repo?.full_name !== context.payload.repository.full_name
+            ) {
+              return;
+            }
+
+            const deployments = await github.paginate(
+              github.rest.repos.listDeployments,
+              { ...context.repo, sha: pull.head.sha, per_page: 100 },
+            );
+            const isMomoPreview = (url) =>
+              /^https:\/\/momo-client-[a-z0-9]{9}-hyr4249319-7066\.vercel\.app\/?$/.test(
+                url ?? "",
+              );
+
+            let preview;
+            for (const deployment of deployments.sort((a, b) => b.id - a.id)) {
+              if (deployment.production_environment === true) continue;
+
+              const statuses = await github.paginate(
+                github.rest.repos.listDeploymentStatuses,
+                {
+                  ...context.repo,
+                  deployment_id: deployment.id,
+                  per_page: 100,
+                },
+              );
+              statuses.sort((a, b) => b.id - a.id);
+
+              const latestStatus = statuses[0];
+              const status =
+                latestStatus?.state === "inactive" &&
+                deployment.transient_environment === false
+                  ? statuses.find(({ state }) => state !== "inactive")
+                  : latestStatus;
+
+              if (
+                status?.state !== "success" ||
+                (status.creator?.login !== "vercel[bot]" &&
+                 deployment.creator?.login !== "vercel[bot]")
+              ) {
+                continue;
+              }
+
+              preview = [status.environment_url, status.target_url].find(isMomoPreview);
+              if (preview) break;
+            }
+
+            if (!preview) {
+              core.notice("No successful MOMO preview for the current PR head.");
+              return;
+            }
+
+            const marker = "<!-- momo-vercel-preview -->";
+            const body = [
+              marker,
+              "🍑>**momo's MEM0**",
+              "",
+              `[프리뷰OPEN](${preview})`,
+            ].join("\n");
+            const params = { ...context.repo, issue_number: issueNumber };
+            const comments = await github.paginate(
+              github.rest.issues.listComments,
+              params,
+            );
+            const previous = comments.find(
+              (comment) =>
+                comment.user?.login === "github-actions[bot]" &&
+                comment.body?.startsWith(marker),
+            );
+
+            if (!previous) {
+              await github.rest.issues.createComment({ ...params, body });
+            } else if (previous.body !== body) {
+              await github.rest.issues.updateComment({
+                ...context.repo,
+                comment_id: previous.id,
+                body,
+              });
+            }
