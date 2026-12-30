@@ -96,12 +96,23 @@ jobs:
             for (const deployment of deployments.sort((a, b) => b.id - a.id)) {
               if (deployment.production_environment === true) continue;
 
-              const { data: [status] } =
-                await github.rest.repos.listDeploymentStatuses({
+              const statuses = await github.paginate(
+                github.rest.repos.listDeploymentStatuses,
+                {
                   ...context.repo,
                   deployment_id: deployment.id,
-                  per_page: 1,
-                });
+                  per_page: 100,
+                },
+              );
+              statuses.sort((a, b) => b.id - a.id);
+
+              const latestStatus = statuses[0];
+              const status =
+                latestStatus?.state === "inactive" &&
+                deployment.transient_environment === false
+                  ? statuses.find(({ state }) => state !== "inactive")
+                  : latestStatus;
+
               if (
                 status?.state !== "success" ||
                 (status.creator?.login !== "vercel[bot]" &&
