@@ -1,3 +1,3 @@
 export default function MyPage() {
-  return <h1>MY</h1>;
+  return <h1 className="text-title-b-24">MY</h1>;
 }
