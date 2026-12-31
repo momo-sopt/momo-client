@@ -1,0 +1,71 @@
+name: Chromatic
+
+on:
+  pull_request:
+    branches: [develop]
+    paths: &ui-paths
+      - packages/ui/**
+      - packages/tokens/**
+      - packages/icons/**
+      - configs/tsconfig/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .nvmrc
+      - .github/workflows/chromatic.yml
+  push:
+    branches: [develop]
+    paths: *ui-paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromatic-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  chromatic:
+    # fork PR에서는 프로젝트 토큰을 사용할 수 없으므로 실행하지 않음
+    if: >-
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      # 변경된 스토리를 찾으려면 전체 커밋 기록과 PR 브랜치의 실제 커밋이 필요함
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+        with:
+          run_install: false
+
+      - name: Install dependencies
+        env:
+          HUSKY: "0"
+        run: pnpm install --frozen-lockfile
+
+      - name: Publish to Chromatic
+        uses: chromaui/action@b89b03bdfe16d94ac5117dde8d322d02d278d9ff # v19.0.3
+        with:
+          projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
+          workingDir: packages/ui
+          onlyChanged: true
+          externals: packages/tokens/**
+          # 화면 차이는 실패로 처리하지 않고 Chromatic에서 확인
+          exitZeroOnChanges: true
+          # squash merge 후에도 develop 화면을 다음 비교 기준으로 사용
+          autoAcceptChanges: develop
