@@ -15,6 +15,8 @@ pnpm --filter "@momo/icons" generate
 
 `src/icons/`는 자동으로 생성되므로 직접 수정하지 않습니다.
 
+SVG를 추가·수정·삭제한 뒤에는 `generate`를 실행하고, SVG 원본과 생성된 파일을 함께 커밋합니다.
+
 ## 파일명
 
 영문 소문자로 시작하는 `이름-icon.svg` 형식의 kebab-case로 짓습니다. `mono`와 `color`를 통틀어 이름이 겹치면 안 됩니다.
