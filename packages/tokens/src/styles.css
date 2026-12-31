@@ -1,3 +1,104 @@
-:root {
-  --momo-space-2: 8px;
+@import "wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.css";
+
+@theme {
+  /* Color */
+  --color-*: initial;
+  --color-primary-10: #fff3f5;
+  --color-primary-50: #ffb8c3;
+  --color-primary-100: #f64b64;
+  --color-primary-200: #bb253b;
+  --color-black: #191919;
+  --color-white: #ffffff;
+  --color-ui-background: #f1f4f7;
+  --color-toast-bg: rgb(59 60 65 / 80%);
+  --color-gray-50: #f4f4f5;
+  --color-gray-100: #dbdce0;
+  --color-gray-200: #cacbd1;
+  --color-gray-300: #b2b3bc;
+  --color-gray-400: #a3a5af;
+  --color-gray-500: #8c8e9b;
+  --color-gray-600: #7f818d;
+  --color-gray-700: #63656e;
+  --color-gray-800: #4d4e55;
+  --color-gray-900: #3b3c41;
+
+  /* Font */
+  --font-sans: "Wanted Sans Variable", system-ui, sans-serif;
+
+  /* Typography */
+  --text-*: initial;
+  --text-title-b-24: 1.5rem;
+  --text-title-b-24--line-height: 1.2;
+  --text-title-b-24--letter-spacing: -0.02em;
+  --text-title-b-24--font-weight: 700;
+
+  --text-title-sb-24: 1.5rem;
+  --text-title-sb-24--line-height: 1.2;
+  --text-title-sb-24--letter-spacing: -0.02em;
+  --text-title-sb-24--font-weight: 600;
+
+  --text-title-b-20: 1.25rem;
+  --text-title-b-20--line-height: 1.2;
+  --text-title-b-20--letter-spacing: -0.02em;
+  --text-title-b-20--font-weight: 700;
+
+  --text-title-b-18: 1.125rem;
+  --text-title-b-18--line-height: 1.2;
+  --text-title-b-18--letter-spacing: -0.02em;
+  --text-title-b-18--font-weight: 700;
+
+  --text-title-sb-18: 1.125rem;
+  --text-title-sb-18--line-height: 1.2;
+  --text-title-sb-18--letter-spacing: -0.02em;
+  --text-title-sb-18--font-weight: 600;
+
+  --text-body-b-16: 1rem;
+  --text-body-b-16--line-height: 1.5;
+  --text-body-b-16--letter-spacing: -0.02em;
+  --text-body-b-16--font-weight: 700;
+
+  --text-body-sb-16: 1rem;
+  --text-body-sb-16--line-height: 1.5;
+  --text-body-sb-16--letter-spacing: -0.02em;
+  --text-body-sb-16--font-weight: 600;
+
+  --text-body-m-16: 1rem;
+  --text-body-m-16--line-height: 1.5;
+  --text-body-m-16--letter-spacing: -0.02em;
+  --text-body-m-16--font-weight: 500;
+
+  --text-body-r-16: 1rem;
+  --text-body-r-16--line-height: 1.5;
+  --text-body-r-16--letter-spacing: -0.02em;
+  --text-body-r-16--font-weight: 400;
+
+  --text-body-sb-14: 0.875rem;
+  --text-body-sb-14--line-height: 1.5;
+  --text-body-sb-14--letter-spacing: -0.02em;
+  --text-body-sb-14--font-weight: 600;
+
+  --text-body-m-14: 0.875rem;
+  --text-body-m-14--line-height: 1.5;
+  --text-body-m-14--letter-spacing: -0.02em;
+  --text-body-m-14--font-weight: 500;
+
+  --text-body-r-14: 0.875rem;
+  --text-body-r-14--line-height: 1.5;
+  --text-body-r-14--letter-spacing: -0.02em;
+  --text-body-r-14--font-weight: 400;
+
+  --text-caption-sb-12: 0.75rem;
+  --text-caption-sb-12--line-height: 1.5;
+  --text-caption-sb-12--letter-spacing: -0.02em;
+  --text-caption-sb-12--font-weight: 600;
+
+  --text-caption-m-12: 0.75rem;
+  --text-caption-m-12--line-height: 1.5;
+  --text-caption-m-12--letter-spacing: -0.02em;
+  --text-caption-m-12--font-weight: 500;
+
+  --text-caption-r-12: 0.75rem;
+  --text-caption-r-12--line-height: 1.5;
+  --text-caption-r-12--letter-spacing: -0.02em;
+  --text-caption-r-12--font-weight: 400;
 }

@@ -19,5 +19,9 @@
     "eslint": "^10.17.0",
     "react": "catalog:",
     "typescript": "catalog:"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.7.3"
   }
 }

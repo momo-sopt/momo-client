@@ -1,3 +1,3 @@
 export default function ChatListPage() {
-  return <h1>채팅</h1>;
+  return <h1 className="text-title-b-24">채팅</h1>;
 }
