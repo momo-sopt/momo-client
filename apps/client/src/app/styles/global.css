@@ -2,3 +2,4 @@
 @import "@momo/tokens/styles.css";
 
 @source "../../../../../packages/ui/src";
+@source not "../../../../../packages/ui/src/**/*.stories.tsx";
