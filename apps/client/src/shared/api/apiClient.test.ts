@@ -41,3 +41,21 @@ test("HTTP 400이면 상태, 에러 코드, 메시지를 전달한다", async ()
     message: "조회 연월 형식이 올바르지 않습니다.",
   });
 });
+
+test("HTML이 200으로 오면 INVALID_RESPONSE로 처리한다", async () => {
+  const html = "<!doctype html><html><body>MOMO</body></html>";
+
+  const promise = request({
+    url: "/v1/concerts",
+    adapter: "fetch",
+    env: {
+      fetch: async () =>
+        new Response(html, {
+          status: 200,
+          headers: { "Content-Type": "text/html" },
+        }),
+    },
+  });
+
+  await expect(promise).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+});
