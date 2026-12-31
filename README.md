@@ -12,6 +12,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
+- 공통 컴포넌트 확인(Storybook) `pnpm storybook`
 - 린트 `pnpm lint`
 - 코드 형식 정리 `pnpm format`
 - 코드 형식 검사 `pnpm format:check`
