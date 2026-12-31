@@ -6,5 +6,8 @@
   },
   "sideEffects": [
     "**/*.css"
-  ]
+  ],
+  "dependencies": {
+    "wanted-sans": "^1.0.3"
+  }
 }
