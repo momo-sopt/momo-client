@@ -7,18 +7,29 @@
   },
   "scripts": {
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "storybook": "storybook dev -p 6006"
   },
   "peerDependencies": {
     "react": "^19.3.1"
   },
   "devDependencies": {
     "@momo/eslint-config": "workspace:*",
+    "@momo/tokens": "workspace:*",
     "@momo/tsconfig": "workspace:*",
+    "@storybook/addon-docs": "^11.1.2",
+    "@storybook/react-vite": "^11.1.2",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "^6.4.0",
     "eslint": "^10.17.0",
     "react": "catalog:",
-    "typescript": "catalog:"
+    "react-dom": "catalog:",
+    "storybook": "^11.1.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "catalog:",
+    "vite": "^8.4.6"
   },
   "dependencies": {
     "clsx": "^2.1.1",
