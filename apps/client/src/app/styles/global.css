@@ -1,4 +1,4 @@
-body {
-  margin: 0;
-  font-family: system-ui, sans-serif;
-}
+@import "tailwindcss";
+@import "@momo/tokens/styles.css";
+
+@source "../../../../../packages/ui/src";
